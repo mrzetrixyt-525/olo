@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <title>__BOT_NAME__ · Web SSH</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.min.css" onerror="this.onerror=null;this.href='https://unpkg.com/xterm@5.3.0/css/xterm.css';">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090a0d;
+      --surface: #111318;
+      --raised: #181b22;
+      --raised-2: #20242d;
+      --line: #2a2f39;
+      --line-strong: #3a414e;
+      --text: #eceef2;
+      --muted: #9aa2af;
+      --quiet: #687180;
+      --ok: #9bd7b2;
+      --warn: #e9c98a;
+      --bad: #eaa5a5;
+      --radius: 12px;
+      --shadow: 0 18px 55px rgba(0,0,0,.38);
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; background: var(--bg); color: var(--text); }
+    body { font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow: hidden; }
+    button, input { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    .app { height: 100dvh; min-height: 320px; display: flex; flex-direction: column; }
+    .topbar { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px clamp(12px, 2vw, 24px); background: #101217; border-bottom: 1px solid var(--line); }
+    .brand { min-width: 0; display: flex; align-items: center; gap: 11px; }
+    .brand-mark { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--raised); font: 700 15px/1 ui-monospace, monospace; }
+    .brand-copy { min-width: 0; }
+    .brand-name { font-size: 13px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { color: var(--quiet); font-size: 10px; margin-top: 1px; }
+    .top-right, .toolbar, .status-left, .status-right { display: flex; align-items: center; gap: 8px; }
+    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); background: #0c0e12; font-size: 11px; white-space: nowrap; }
+    .dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #737b88; }
+    .pill[data-state="connected"] .dot { background: var(--ok); box-shadow: 0 0 9px rgba(155,215,178,.42); }
+    .pill[data-state="connecting"] .dot { background: var(--warn); animation: pulse 1.2s ease-in-out infinite; }
+    .pill[data-state="error"] .dot { background: var(--bad); }
+    @keyframes pulse { 50% { opacity: .3; } }
+    .btn { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); color: var(--text); font-size: 11px; font-weight: 650; transition: background .15s ease, border-color .15s ease, transform .12s ease; white-space: nowrap; }
+    .btn:hover:not(:disabled) { background: var(--raised-2); border-color: #596171; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn.primary { background: #e5e7eb; border-color: #e5e7eb; color: #101116; }
+    .btn.primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+    .btn.ghost { background: transparent; }
+    .main { flex: 1; min-height: 0; width: min(1500px, 100%); margin: 0 auto; padding: clamp(8px, 1.5vw, 18px); display: flex; flex-direction: column; }
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+    .login-card { width: min(480px, 100%); margin: auto; padding: clamp(18px, 3vw, 28px); }
+    .eyebrow { color: var(--muted); text-transform: uppercase; letter-spacing: .13em; font-size: 9px; font-weight: 700; }
+    h1 { margin: 7px 0 5px; font-size: clamp(18px, 2.5vw, 23px); letter-spacing: -.035em; }
+    .desc { margin: 0 0 20px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field label { color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+    .field input { width: 100%; min-height: 41px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: #090b0f; color: var(--text); outline: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .field input:focus { border-color: #89919e; box-shadow: 0 0 0 2px rgba(180,188,200,.1); }
+    .field input[readonly] { color: #aab2bf; background: #11141a; }
+    .login-row { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 9px; }
+    .hint { color: var(--quiet); font-size: 10px; line-height: 1.55; margin-top: 14px; }
+    .notice { min-height: 17px; margin-top: 9px; color: var(--bad); font-size: 11px; overflow-wrap: anywhere; }
+    .terminal-card { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .terminal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: #13161c; border-bottom: 1px solid var(--line); }
+    .terminal-title { min-width: 0; }
+    .terminal-title strong { display: block; font-size: 12px; }
+    .terminal-title span { display: block; margin-top: 2px; color: var(--quiet); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .terminal-toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+    .terminal-toolbar .btn { min-height: 30px; padding: 5px 9px; font-size: 10px; }
+    .connect-panel { display: grid; grid-template-columns: minmax(0,2fr) minmax(90px,.7fr) minmax(110px,1fr) auto; align-items: end; gap: 9px; padding: 11px 12px; background: #0e1015; border-bottom: 1px solid var(--line); }
+    .connect-panel .field input { min-height: 35px; padding: 7px 9px; font-size: 11px; }
+    .connect-panel .field label { font-size: 9px; }
+    #terminal { flex: 1; min-height: 0; padding: 9px 11px; overflow: hidden; background: #07090c; }
+    #terminal .xterm { height: 100%; }
+    #terminal .xterm-viewport { overflow-y: auto !important; }
+    #terminal .xterm-screen { padding: 2px 0; }
+    .terminal-fallback { display: none; flex: 1; align-items: center; justify-content: center; flex-direction: column; padding: 20px; color: var(--muted); text-align: center; gap: 10px; }
+    .terminal-fallback.show { display: flex; }
+    .terminal-fallback strong { color: var(--text); }
+    .terminal-fallback p { max-width: 450px; font-size: 11px; line-height: 1.6; }
+    .terminal-status { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--line); background: #111319; color: var(--quiet); font-size: 10px; }
+    .terminal-status span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hidden { display: none !important; }
+    .footer { padding: 5px 12px max(7px, env(safe-area-inset-bottom)); color: #59616d; font-size: 9px; text-align: center; }
+    @media(max-width: 760px) {
+      .topbar { min-height: 48px; padding-inline: 10px; }
+      .brand-sub { display: none; }
+      .top-right .pill { padding: 5px 8px; }
+      .top-right .btn span { display: none; }
+      .main { padding: 7px; }
+      .connect-panel { grid-template-columns: 1fr 90px; }
+      .connect-panel .field:first-child { grid-column: 1 / -1; }
+      .connect-panel .btn { min-height: 35px; }
+      .terminal-head { align-items: flex-start; }
+      .terminal-toolbar { gap: 4px; }
+      .terminal-toolbar .btn { padding: 5px 7px; }
+      .login-row { grid-template-columns: 1fr; }
+      .login-row .btn { width: 100%; }
+      #terminal { padding: 5px 6px; }
+    }
+    @media(max-width: 420px) {
+      .top-right .pill { max-width: 104px; overflow: hidden; }
+      .topbar { gap: 6px; }
+      .terminal-title span { max-width: 145px; }
+      .terminal-toolbar .btn { font-size: 9px; }
+      .terminal-toolbar .btn .wide { display: none; }
+    }
+    @media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">$_</div>
+      <div class="brand-copy">
+        <div class="brand-name">__BOT_NAME__ · Web SSH</div>
+        <div class="brand-sub">Secure browser terminal · OpenSSH over WebSocket</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="pill" id="connectionPill" data-state="locked"><i class="dot"></i><span id="connectionLabel">Locked</span></div>
+      <button class="btn ghost" id="logoutTop" type="button" disabled>Lock</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="card login-card" id="loginCard">
+      <div class="eyebrow">Authenticated access</div>
+      <h1>Unlock your terminal</h1>
+      <p class="desc">Paste the one-time Web SSH token delivered by the VPS bot. VPS tickets are limited to one assigned host, port and username. The token is used once and is not stored in this page.</p>
+      <form id="loginForm" class="login-row">
+        <div class="field"><label for="accessToken">One-time access token</label><input id="accessToken" type="password" autocomplete="one-time-code" minlength="20" maxlength="512" placeholder="Paste your private access token" required></div>
+        <button class="btn primary" id="unlockButton" type="submit">Unlock terminal</button>
+      </form>
+      <div class="notice" id="loginNotice" role="status" aria-live="polite"></div>
+      <div class="hint">Never share your access token. Use HTTPS. Passwords are typed into the remote SSH prompt and are not saved by this page.</div>
+    </section>
+
+    <section class="card terminal-card hidden" id="terminalCard">
+      <div class="terminal-head">
+        <div class="terminal-title"><strong>Interactive SSH Session</strong><span id="sessionDescription">No host connected</span></div>
+        <div class="terminal-toolbar">
+          <button class="btn" id="clearButton" type="button" title="Clear terminal">Clear</button>
+          <button class="btn" id="disconnectButton" type="button" disabled>Disconnect</button>
+          <button class="btn" id="lockButton" type="button">Lock</button>
+        </div>
+      </div>
+      <form id="connectForm" class="connect-panel">
+        <div class="field"><label for="host">Host / IPv4</label><input id="host" type="text" maxlength="253" autocomplete="off" spellcheck="false" placeholder="Assigned VPS endpoint" required></div>
+        <div class="field"><label for="port">SSH port</label><input id="port" type="number" min="1" max="65535" value="22" required></div>
+        <div class="field"><label for="username">Username</label><input id="username" type="text" maxlength="32" value="root" autocomplete="off" spellcheck="false" required></div>
+        <button class="btn primary" id="connectButton" type="submit">Connect</button>
+      </form>
+      <div id="terminal" aria-label="SSH terminal"></div>
+      <div class="terminal-fallback" id="terminalFallback"><strong>Terminal library unavailable</strong><p>The terminal renderer could not load. Check access to cdn.jsdelivr.net and refresh this page. Your VPS and SSH credentials have not been changed.</p><button class="btn" type="button" onclick="location.reload()">Retry</button></div>
+      <div class="terminal-status"><span id="terminalStatus">Ready</span><span id="latencyStatus">RTT: —</span></div>
+      <div class="notice" id="terminalNotice" style="padding:0 12px 8px" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer class="footer">__BOT_NAME__ · v__BOT_VERSION__ · Session access is time-limited and VPS-scoped</footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/xterm@5.3.0/lib/xterm.min.js'"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js'"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const state = { unlocked:false, scope:null, socket:null, terminal:null, fit:null, resizeObserver:null,
+    inputBuffer:'', inputTimer:null, outputQueue:[], outputFrame:0, pingTimer:null, pingStarted:0,
+    decoder:new TextDecoder('utf-8'), disposed:false };
+  const maxInputBuffer = 8192;
+  const maxOutputQueue = 512;
+
+  function setState(label, mode='locked') {
+    $('connectionLabel').textContent = label;
+    $('connectionPill').dataset.state = mode;
+    $('terminalStatus').textContent = label;
+  }
+  function notice(message, target='terminalNotice') { $(target).textContent = message || ''; }
+  function send(payload) {
+    const ws = state.socket;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    if (ws.bufferedAmount > 128 * 1024 && payload.type === 'input') return false;
+    try { ws.send(JSON.stringify(payload)); return true; } catch (_) { return false; }
+  }
+  function appendOutput(text) {
+    if (!text) return;
+    state.outputQueue.push(text);
+    if (state.outputQueue.length > maxOutputQueue) state.outputQueue.splice(0, state.outputQueue.length - maxOutputQueue);
+    if (!state.outputFrame) {
+      state.outputFrame = requestAnimationFrame(() => {
+        state.outputFrame = 0;
+        if (!state.terminal) return;
+        const batch = state.outputQueue.splice(0).join('');
+        if (batch) state.terminal.write(batch);
+      });
+    }
+  }
+  function flushInput() {
+    clearTimeout(state.inputTimer); state.inputTimer = null;
+    if (!state.inputBuffer) return;
+    const ws = state.socket;
+    if (!ws || ws.readyState !== WebSocket.OPEN) { state.inputBuffer = ''; return; }
+    if (ws.bufferedAmount > 64 * 1024) {
+      state.inputTimer = setTimeout(flushInput, 15);
+      return;
+    }
+    const data = state.inputBuffer.slice(0, 1900);
+    if (!send({type:'input', data})) {
+      state.inputTimer = setTimeout(flushInput, 20);
+      return;
+    }
+    state.inputBuffer = state.inputBuffer.slice(data.length);
+    if (state.inputBuffer) state.inputTimer = setTimeout(flushInput, 8);
+  }
+  function queueInput(data) {
+    if (!state.socket || state.socket.readyState !== WebSocket.OPEN || !data) return;
+    if (state.inputBuffer.length + data.length > maxInputBuffer) {
+      notice('Input buffer is full. Please wait for the terminal to catch up.');
+      return;
+    }
+    state.inputBuffer += data;
+    if (!state.inputTimer) state.inputTimer = setTimeout(flushInput, 8);
+  }
+  function updateFit(sendSize=true) {
+    if (!state.terminal || !state.fit) return;
+    try {
+      state.fit.fit();
+      state.terminal.refresh(0, Math.max(0, state.terminal.rows - 1));
+      if (sendSize && state.socket && state.socket.readyState === WebSocket.OPEN) {
+        send({type:'resize', cols:state.terminal.cols, rows:state.terminal.rows});
+      }
+    } catch (_) { /* Ignore transient layout changes while mobile viewport animates. */ }
+  }
+  function startPings() {
+    clearInterval(state.pingTimer);
+    state.pingTimer = setInterval(() => {
+      if (document.hidden || !state.socket || state.socket.readyState !== WebSocket.OPEN) return;
+      state.pingStarted = performance.now();
+      send({type:'ping', client_ts:Math.floor(state.pingStarted)});
+    }, 15000);
+    state.pingStarted = performance.now();
+    send({type:'ping', client_ts:Math.floor(state.pingStarted)});
+  }
+  function stopPings() { clearInterval(state.pingTimer); state.pingTimer = null; state.pingStarted = 0; $('latencyStatus').textContent = 'RTT: —'; }
+  function stopSocket(sendClose=true) {
+    stopPings();
+    flushInput();
+    const ws = state.socket; state.socket = null;
+    if (ws) {
+      ws.onclose = ws.onerror = ws.onmessage = ws.onopen = null;
+      try { if (sendClose && ws.readyState === WebSocket.OPEN) ws.close(1000, 'User disconnected'); else ws.close(); } catch (_) {}
+    }
+    $('disconnectButton').disabled = true;
+    $('connectButton').disabled = false;
+    setState(state.unlocked ? 'Unlocked · disconnected' : 'Locked', state.unlocked ? 'ready' : 'locked');
+  }
+  function initialiseTerminal() {
+    if (state.terminal) return true;
+    if (typeof window.Terminal !== 'function' || !window.FitAddon || typeof window.FitAddon.FitAddon !== 'function') return false;
+    state.terminal = new Terminal({
+      cursorBlink:true, convertEol:true, scrollback:3000, allowProposedApi:false,
+      fontFamily:"JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+      fontSize:13, lineHeight:1.25, tabStopWidth:4, minimumContrastRatio:4,
+      theme:{background:'#07090c',foreground:'#e4e7eb',cursor:'#e4e7eb',selectionBackground:'#434955',black:'#111318',red:'#d98b8b',green:'#9bc5a8',yellow:'#d7c18b',blue:'#93a9ca',magenta:'#b5a2c9',cyan:'#94bfc3',white:'#e4e7eb',brightBlack:'#737b88'}
+    });
+    state.fit = new FitAddon.FitAddon();
+    state.terminal.loadAddon(state.fit);
+    state.terminal.open($('terminal'));
+    state.terminal.onData(queueInput);
+    state.terminal.onResize(size => send({type:'resize', cols:size.cols, rows:size.rows}));
+    state.terminal.attachCustomKeyEventHandler(event => {
+      if (event.type !== 'keydown') return true;
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'l') { event.preventDefault(); state.terminal.clear(); return false; }
+      return true;
+    });
+    state.resizeObserver = new ResizeObserver(() => requestAnimationFrame(() => updateFit(true)));
+    state.resizeObserver.observe($('terminal'));
+    requestAnimationFrame(() => updateFit(false));
+    return true;
+  }
+  async function login(event) {
+    event.preventDefault();
+    $('unlockButton').disabled = true;
+    notice('Checking terminal renderer…', 'loginNotice');
+    try {
+      // Do not consume a single-use ticket until the xterm renderer is available.
+      if (!initialiseTerminal()) throw new Error('Terminal library is unavailable. Check CDN access and refresh before using your one-time token.');
+      notice('Validating your one-time token…', 'loginNotice');
+      const response = await fetch('/api/login', {method:'POST', credentials:'same-origin', cache:'no-store',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({token:$('accessToken').value.trim()})});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || `Access denied (${response.status})`);
+      state.unlocked = true; state.scope = data.scope || null;
+      $('accessToken').value = '';
+      $('loginCard').classList.add('hidden'); $('terminalCard').classList.remove('hidden'); $('logoutTop').disabled = false;
+      if (state.scope) {
+        $('host').value = state.scope.host; $('port').value = String(state.scope.port); $('username').value = state.scope.username;
+        $('host').readOnly = $('port').readOnly = $('username').readOnly = true;
+        $('sessionDescription').textContent = `VPS: ${state.scope.vps} · endpoint locked to assigned SSH access`;
+        appendOutput(`RGNODES Web SSH\r\nRestricted session for ${state.scope.vps}\r\nTarget: ${state.scope.username}@${state.scope.host}:${state.scope.port}\r\n`);
+        $('connectButton').focus();
+      } else {
+        $('sessionDescription').textContent = 'Operator access · enter an authorised SSH target';
+        appendOutput('RGNODES Web SSH\r\nOperator terminal unlocked. Enter an authorised SSH target above.\r\n');
+        $('host').focus();
+      }
+      updateFit(false); setState('Unlocked · ready', 'ready'); notice('');
+    } catch (error) {
+      notice(error.message || 'Authentication failed.', 'loginNotice');
+      $('accessToken').focus(); $('accessToken').select();
+      state.unlocked = false;
+    } finally { $('unlockButton').disabled = false; }
+  }
+  function connect(event) {
+    event.preventDefault();
+    if (!state.unlocked || !initialiseTerminal()) return;
+    stopSocket(false); notice('');
+    const host = $('host').value.trim(), port = Number($('port').value), username = $('username').value.trim();
+    if (!host || !Number.isInteger(port) || port < 1 || port > 65535 || !/^[A-Za-z_][A-Za-z0-9._-]{0,31}$/.test(username)) {
+      notice('Enter a valid host, SSH port and username.'); return;
+    }
+    $('connectButton').disabled = true; $('disconnectButton').disabled = false;
+    state.terminal.reset(); state.decoder = new TextDecoder('utf-8');
+    appendOutput('');
+    setState('Connecting…', 'connecting');
+    $('sessionDescription').textContent = `Connecting to ${username}@${host}:${port}`;
+    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${scheme}//${location.host}/ws`); state.socket = ws; ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      updateFit(false);
+      send({type:'connect', host, port, username, cols:state.terminal.cols || 100, rows:state.terminal.rows || 28});
+      startPings();
+    };
+    ws.onmessage = event => {
+      if (event.data instanceof ArrayBuffer) {
+        const text = state.decoder.decode(new Uint8Array(event.data), {stream:true});
+        if (text) { appendOutput(text); state.terminal.scrollToBottom(); }
+        return;
+      }
+      try {
+        const message = JSON.parse(event.data);
+        if (message.type === 'pong') {
+          if (state.pingStarted) {
+            const rtt = Math.max(0, Math.round(performance.now() - state.pingStarted));
+            $('latencyStatus').textContent = `RTT: ${rtt} ms`;
+            state.pingStarted = 0;
+          }
+        } else if (message.type === 'status') {
+          appendOutput(`\r\n${message.data || ''}\r\n`);
+          if (String(message.data || '').startsWith('Connected to local OpenSSH')) {
+            setState('SSH connected', 'connected');
+            $('sessionDescription').textContent = `${username}@${host}:${port}`;
+            $('terminal').focus(); state.terminal.focus();
+          } else if (message.done) {
+            setState('SSH session ended', 'ready'); $('connectButton').disabled = false; $('disconnectButton').disabled = true;
+          }
+        } else if (message.type === 'error') {
+          const text = message.data || 'SSH operation failed.';
+          appendOutput(`\r\n[ERROR] ${text}\r\n`); notice(text);
+          $('connectButton').disabled = false; $('disconnectButton').disabled = true;
+          setState('Connection error', 'error');
+        }
+      } catch (_) { appendOutput(String(event.data || '')); }
+    };
+    ws.onerror = () => { notice('WebSocket connection failed. Check HTTPS reverse proxy, DNS and the terminal service.'); setState('WebSocket error', 'error'); $('connectButton').disabled = false; };
+    ws.onclose = () => {
+      if (state.socket === ws) state.socket = null;
+      stopPings(); $('connectButton').disabled = false; $('disconnectButton').disabled = true;
+      if (state.unlocked && $('connectionPill').dataset.state !== 'error') setState('Disconnected', 'ready');
+    };
+  }
+  async function logout() {
+    stopSocket();
+    try { await fetch('/api/logout', {method:'POST', credentials:'same-origin', cache:'no-store'}); } catch (_) {}
+    state.unlocked = false; state.scope = null;
+    $('terminalCard').classList.add('hidden'); $('loginCard').classList.remove('hidden'); $('logoutTop').disabled = true;
+    $('host').readOnly = $('port').readOnly = $('username').readOnly = false;
+    $('host').value = ''; $('port').value = '22'; $('username').value = 'root';
+    notice('', 'loginNotice'); setState('Locked', 'locked'); $('accessToken').focus();
+  }
+  $('loginForm').addEventListener('submit', login);
+  $('connectForm').addEventListener('submit', connect);
+  $('clearButton').addEventListener('click', () => { if (state.terminal) { state.terminal.clear(); state.terminal.focus(); } });
+  $('disconnectButton').addEventListener('click', () => { stopSocket(); setState('Disconnected', 'ready'); });
+  $('lockButton').addEventListener('click', logout);
+  $('logoutTop').addEventListener('click', logout);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.socket && state.socket.readyState === WebSocket.OPEN) send({type:'ping', client_ts:Date.now()}); });
+  if (typeof window.Terminal !== 'function' || !window.FitAddon || !window.FitAddon.FitAddon) {
+    $('terminalFallback').classList.add('show');
+  }
+})();
+</script>
+</body>
+</html>
